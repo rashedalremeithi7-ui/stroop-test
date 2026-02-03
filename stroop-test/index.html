@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Stroop Effect Test</title>
+
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    text-align: center;
+    margin-top: 40px;
+  }
+
+  #word {
+    font-size: 64px;
+    margin: 40px;
+    font-weight: bold;
+  }
+
+  .btn {
+    font-size: 18px;
+    padding: 10px 18px;
+    margin: 6px;
+    cursor: pointer;
+    border: none;
+    color: white;
+  }
+
+  #language-screen, #test-screen, #result-screen {
+    display: none;
+  }
+</style>
+</head>
+
+<body>
+
+<h1 id="title">Stroop Effect Test</h1>
+
+<!-- LANGUAGE SCREEN -->
+<div id="language-screen">
+  <p>Select Language / اختر اللغة</p>
+  <button class="btn" style="background:#333" onclick="startTest('en')">English</button>
+  <button class="btn" style="background:#333" onclick="startTest('ar')">العربية</button>
+</div>
+
+<!-- TEST SCREEN -->
+<div id="test-screen">
+  <div id="word"></div>
+  <div id="buttons"></div>
+</div>
+
+<!-- RESULT SCREEN -->
+<div id="result-screen">
+  <h2>Results</h2>
+  <div id="results"></div>
+</div>
+
+<script>
+const COLORS = [
+  { en: "RED",    ar: "أحمر",  hex: "#e74c3c" },
+  { en: "GREEN",  ar: "أخضر",  hex: "#27ae60" },
+  { en: "BLUE",   ar: "أزرق",  hex: "#2980b9" },
+  { en: "YELLOW", ar: "أصفر",  hex: "#f1c40f" }
+];
+
+const TOTAL_TRIALS = 20;
+
+let language = "en";
+let trials = [];
+let current = 0;
+let startTime = 0;
+let responses = [];
+
+document.getElementById("language-screen").style.display = "block";
+
+function startTest(lang) {
+  language = lang;
+  document.getElementById("language-screen").style.display = "none";
+  document.getElementById("test-screen").style.display = "block";
+
+  trials = [];
+  responses = [];
+  current = 0;
+
+  for (let i = 0; i < TOTAL_TRIALS; i++) {
+    let word = COLORS[Math.floor(Math.random() * COLORS.length)];
+    let ink  = COLORS[Math.floor(Math.random() * COLORS.length)];
+    trials.push({
+      word,
+      ink,
+      congruent: word.en === ink.en
+    });
+  }
+
+  showTrial();
+}
+
+function showTrial() {
+  if (current >= trials.length) {
+    showResults();
+    return;
+  }
+
+  const t = trials[current];
+  const wordEl = document.getElementById("word");
+
+  wordEl.textContent = (language === "ar") ? t.word.ar : t.word.en;
+  wordEl.style.color = t.ink.hex;
+  wordEl.style.direction = (language === "ar") ? "rtl" : "ltr";
+
+  const btns = document.getElementById("buttons");
+  btns.innerHTML = "";
+
+  COLORS.forEach(c => {
+    const b = document.createElement("button");
+    b.className = "btn";
+    b.textContent = (language === "ar") ? c.ar : c.en;
+    b.style.background = c.hex;
+    b.onclick = () => recordResponse(c);
+    btns.appendChild(b);
+  });
+
+  startTime = performance.now();
+}
+
+function recordResponse(choice) {
+  const reactionTime = performance.now() - startTime;
+  const t = trials[current];
+
+  responses.push({
+    congruent: t.congruent,
+    correct: choice.en === t.ink.en,
+    time: Math.round(reactionTime)
+  });
+
+  current++;
+  showTrial();
+}
+
+function showResults() {
+  document.getElementById("test-screen").style.display = "none";
+  document.getElementById("result-screen").style.display = "block";
+
+  let totalTime = responses.reduce((s, r) => s + r.time, 0);
+  let avgTime = Math.round(totalTime / responses.length);
+
+  let congruent = responses.filter(r => r.congruent);
+  let incongruent = responses.filter(r => !r.congruent);
+
+  let congAcc = Math.round(
+    (congruent.filter(r => r.correct).length / congruent.length) * 100
+  );
+
+  let incongAcc = Math.round(
+    (incongruent.filter(r => r.correct).length / incongruent.length) * 100
+  );
+
+  let html = `
+    <p><strong>Total trials:</strong> ${responses.length}</p>
+    <p><strong>Average reaction time:</strong> ${avgTime} ms</p>
+    <p><strong>Congruent accuracy:</strong> ${congAcc}%</p>
+    <p><strong>Incongruent accuracy:</strong> ${incongAcc}%</p>
+    <hr>
+    <h3>Per-word reaction times</h3>
+  `;
+
+  responses.forEach((r, i) => {
+    html += `Trial ${i + 1}: ${r.time} ms — ${r.correct ? "✔" : "✘"}<br>`;
+  });
+
+  document.getElementById("results").innerHTML = html;
+}
+</script>
+
+</body>
+</html>
